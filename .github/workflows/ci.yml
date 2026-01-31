@@ -1,0 +1,49 @@
+name: CI
+
+on:
+    push:
+        branches:
+            - main
+    pull_request:
+
+jobs:
+    test-and-deploy:
+        runs-on: ubuntu-latest
+
+        env:
+            DATABASE_URL: ${{ secrets.DATABASE_URL }}
+            MINIO_ENDPOINT: ${{ secrets.MINIO_ENDPOINT }}
+            MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
+            MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+            JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+            REFRESH_JWT_SECRET_KEY: ${{ secrets.REFRESH_JWT_SECRET_KEY }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Setup Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Generate Prisma Client
+              run: npx prisma generate
+
+            - name: Run linter
+              run: npm run lint
+
+            - name: Run unit tests
+              run: npm run test
+
+            - name: Run e2e tests
+              run: npm run test:e2e
+
+            - name: Deploy
+              if: github.ref == 'refs/heads/main'
+              run: |
+                  curl -X POST "${{ secrets.DEPLOY_WEBHOOK_URL }}"
